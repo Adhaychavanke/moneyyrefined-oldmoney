@@ -27,7 +27,7 @@ from urllib.parse import quote
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
 
-from common import HERE, Dedup, ai_text, due_slot, post_photo
+from common import HERE, Dedup, ai_text, due_slot, facebook_photo_url, post_photo, post_photo_instagram
 
 PHOTO_SLOTS = ["03:07", "10:37", "13:37", "17:37", "20:37", "23:37"]   # India time, same as StoicRise
 IDEAS = HERE / "photo_ideas.txt"          # waiting ideas, one JSON per line
@@ -289,6 +289,18 @@ def reserve_files():
     return sorted(RESERVE.glob("*.jpg"))
 
 
+def share_everywhere(path):
+    """Facebook first, then the same photo on Instagram (Instagram failing never undoes the Facebook post)."""
+    res = post_photo(path, caption())
+    print("Posted on Facebook")
+    if os.environ.get("IG_TOKEN", "").strip():
+        try:
+            url = facebook_photo_url(res.get("id"))
+            print(f"Posted on Instagram: {post_photo_instagram(url, caption())}")
+        except Exception as e:
+            print(f"Instagram post failed (Facebook post is fine): {e}")
+
+
 # ---------- main ----------
 def main():
     mode = (os.environ.get("MODE") or "normal").strip().lower()
@@ -333,7 +345,7 @@ def main():
             ideas.insert(0, idea)          # keep the idea for next time
             break
         path = HERE / "post.jpg"; pic.save(path, quality=92)
-        post_photo(path, caption())
+        share_everywhere(path)
         history.append(idea["scene"]); posted = True
         print(f"Posted: {idea['text']}")
     if not posted:
@@ -342,7 +354,7 @@ def main():
             print("Every image AI failed and the reserve is empty - skipping this slot")
             write_ideas(ideas)
             sys.exit(1)
-        post_photo(spare[0], caption()); spare[0].unlink()
+        share_everywhere(spare[0]); spare[0].unlink()
         print(f"Every image AI failed - posted reserve picture {spare[0].name}")
     if slot:
         (HERE / "photo_last_slot.txt").write_text(slot.isoformat())

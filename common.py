@@ -213,3 +213,44 @@ def post_reel_instagram(video, caption):
     mid = p.json()["id"]
     return requests.get(f"{GRAPH}/{mid}", timeout=60,
                         params={"fields": "permalink", "access_token": token}).json().get("permalink", mid)
+
+
+def post_photo_instagram(image_url, caption):
+    """Post a photo on the linked Instagram account. Instagram fetches the picture from image_url
+    (we pass the Facebook copy's link, so no extra hosting is needed). Returns the post link."""
+    import time as _t
+    token, page = os.environ.get("IG_TOKEN", "").strip(), os.environ["FB_PAGE_ID"]
+    if not token:
+        raise RuntimeError("IG_TOKEN secret is missing")
+    acct = requests.get(f"{GRAPH}/{page}", timeout=60, params={
+        "fields": "instagram_business_account", "access_token": token}).json().get("instagram_business_account")
+    if not acct:
+        raise RuntimeError("No Instagram account linked to the Page")
+    ig = acct["id"]
+    r = requests.post(f"{GRAPH}/{ig}/media", timeout=60,
+                      data={"image_url": image_url, "caption": caption, "access_token": token})
+    if r.status_code != 200:
+        raise RuntimeError(f"Instagram container error: {r.text[:300]}")
+    cid = r.json()["id"]
+    for _ in range(12):
+        st = requests.get(f"{GRAPH}/{cid}", timeout=60,
+                          params={"fields": "status_code", "access_token": token}).json()
+        if st.get("status_code") in ("FINISHED", "ERROR", "EXPIRED", None):
+            break
+        _t.sleep(5)
+    p = requests.post(f"{GRAPH}/{ig}/media_publish", timeout=60, data={"creation_id": cid, "access_token": token})
+    if p.status_code != 200:
+        raise RuntimeError(f"Instagram publish error: {p.text[:300]}")
+    mid = p.json()["id"]
+    return requests.get(f"{GRAPH}/{mid}", timeout=60,
+                        params={"fields": "permalink", "access_token": token}).json().get("permalink", mid)
+
+
+def facebook_photo_url(photo_id):
+    """Full-size link of a photo already posted on the Page."""
+    r = requests.get(f"{GRAPH}/{photo_id}", timeout=60,
+                     params={"fields": "images", "access_token": os.environ["FB_PAGE_TOKEN"]})
+    imgs = r.json().get("images") or []
+    if not imgs:
+        raise RuntimeError(f"Could not get the photo link: {r.text[:200]}")
+    return max(imgs, key=lambda i: i.get("width", 0))["source"]
