@@ -1,0 +1,5 @@
+{
+ "scene": "two friends in black hoodies seen from behind with arms around each other, looking at a black Rolls-Royce Cullinan and a Lamborghini Urus parked beside a lake with two superyachts at sunset",
+ "text": "Bro & me?",
+ "pos": "top"
+}
