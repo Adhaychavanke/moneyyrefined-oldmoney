@@ -1,5 +1,5 @@
 {
- "scene": "two friends in black hoodies seen from behind with arms around each other, looking at a black Rolls-Royce Cullinan and a Lamborghini Urus parked beside a lake with two superyachts at sunset",
- "text": "Bro & me?",
+ "scene": "a man's hand wearing a silver Rolex holding a cappuccino on a marble terrace table, a green Lamborghini Huracan and a black Rolls-Royce Ghost parked below by a lake with autumn trees",
+ "text": "One day.",
  "pos": "top"
 }

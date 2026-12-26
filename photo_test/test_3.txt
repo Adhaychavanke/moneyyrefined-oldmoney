@@ -1,5 +1,5 @@
 {
- "scene": "a modern French stone mansion at dusk with tall cypress trees, two black Mercedes G-Wagons and a black Ferrari parked in the round driveway, warm lights in every window",
- "text": "Goals",
+ "scene": "two friends lying on the polished floor of a night-time gas station between a black Porsche 911 and a silver Porsche 911, a leather duffel bag, AirPods Max and car keys between them",
+ "text": "Future",
  "pos": "top"
 }

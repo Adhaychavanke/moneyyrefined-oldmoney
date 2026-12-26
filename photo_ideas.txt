@@ -1,7 +1,3 @@
-{"scene": "a man's hand wearing a silver Rolex holding a cappuccino on a marble terrace table, a green Lamborghini Huracan and a black Rolls-Royce Ghost parked below by a lake with autumn trees", "text": "One day.", "pos": "top"}
-{"scene": "a woman in a black halter dress and sunglasses relaxing in the back seat of a Rolls-Royce, surrounded by Hermes, Chanel, Dior, Cartier and Louis Vuitton shopping bags with white camellias", "text": "Manifesting this.", "pos": "top"}
-{"scene": "two friends lying on the polished floor of a night-time gas station between a black Porsche 911 and a silver Porsche 911, a leather duffel bag, AirPods Max and car keys between them", "text": "Future", "pos": "top"}
-{"scene": "a young couple in cream knitwear taking a mirror selfie inside a Mercedes G-Wagon, the wife holding a baby, Chanel and Dior bags on the back seat, autumn street outside", "text": "the future I want", "pos": "middle"}
 {"scene": "two black Mercedes G-Wagons and a black Rolls-Royce Phantom parked in a huge warehouse with stacks of cash on the hoods, cold white light", "text": "Me and my bro in 5 years", "pos": "top"}
 {"scene": "an old money estate in the English countryside at golden hour, a dark green Bentley Continental parked on the gravel, a man in a tweed blazer seen from behind walking to the door", "text": "Same table, same dream.", "pos": "top"}
 {"scene": "two men in white linen shirts on the deck of a classic wooden Riva boat speeding past the Amalfi coast at sunset", "text": "Loyalty over everything.", "pos": "top"}
