@@ -41,8 +41,9 @@ FONT = next((p for p in (HERE / "fonts" / "EBGaramond.ttf", HERE / "EBGaramond.t
 W, H = 1080, 1350                         # 4:5, the best photo shape for the Facebook feed
 IDEAS_BELOW = 12                          # ask the AI for more ideas below this
 RESERVE_TARGET = 8                        # keep this many spare pictures ready
-LOOK = (", photorealistic photo, shot on iPhone, cinematic natural light, high detail, realistic hands and faces, "
-        "vertical 4:5 composition, main subject centered, no text, no letters, no watermark")
+LOOK = (". Candid photo taken on an iPhone, photorealistic, natural warm light, real skin texture, realistic hands, "
+        "people seen from behind or side-on, not posing for the camera, vertical 4:5 framing with empty sky or "
+        "calm space in the top quarter. No text, no signs, no writing anywhere, blank license plates, no watermark.")
 
 
 # ---------- ideas ----------
@@ -103,7 +104,29 @@ def ok_image(data):
     return im
 
 
-def cloudflare(prompt, seed):
+def cloudflare_flux2(model, prompt):
+    """FLUX.2 [klein] on Cloudflare: much more realistic than FLUX.1 schnell."""
+    acc, key = os.environ.get("CF_ACCOUNT_ID"), os.environ.get("CF_API_TOKEN")
+    if not (acc and key):
+        return None
+    r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/@cf/black-forest-labs/{model}",
+                      headers={"Authorization": f"Bearer {key}"}, timeout=180,
+                      files={"prompt": (None, prompt), "width": (None, "1088"), "height": (None, "1360")})
+    if r.status_code != 200:
+        print(f"Cloudflare {model} {r.status_code}: {r.text[:200]}")
+        return None
+    return ok_image(base64.b64decode(r.json()["result"]["image"]))
+
+
+def cloudflare_9b(prompt, seed):        # best quality; ~1,450 of the 10,000 free daily units per picture
+    return cloudflare_flux2("flux-2-klein-9b", prompt)
+
+
+def cloudflare_4b(prompt, seed):        # cheaper backup; ~210 units per picture
+    return cloudflare_flux2("flux-2-klein-4b", prompt)
+
+
+def cloudflare(prompt, seed):           # oldest, lowest quality; last Cloudflare option
     acc, key = os.environ.get("CF_ACCOUNT_ID"), os.environ.get("CF_API_TOKEN")
     if not (acc and key):
         return None
@@ -165,13 +188,15 @@ def ai_horde(prompt, seed, wait=300):
     return None
 
 
-IMAGE_AIS = [("Cloudflare", cloudflare), ("Pollinations", pollinations), ("Hugging Face", huggingface),
+IMAGE_AIS = [("Cloudflare FLUX.2 klein 9B", cloudflare_9b), ("Cloudflare FLUX.2 klein 4B", cloudflare_4b),
+             ("Pollinations", pollinations), ("Cloudflare FLUX.1", cloudflare), ("Hugging Face", huggingface),
              ("AI Horde", ai_horde)]
+RESERVE_AIS = IMAGE_AIS[1:]          # spare pictures use the cheaper models, so the 9B daily allowance goes to posts
 
 
-def make_picture(idea):
+def make_picture(idea, ais=None):
     prompt = idea["scene"] + LOOK
-    for name, fn in IMAGE_AIS:
+    for name, fn in (ais or IMAGE_AIS):
         print(f"Trying {name}...", flush=True)
         try:
             im = fn(prompt, random.randint(1, 2**31 - 1))
@@ -180,7 +205,7 @@ def make_picture(idea):
             im = None
         if im:
             print(f"Picture made by {name}")
-            return add_text(fit(im), idea["text"], idea.get("pos", "top"))
+            return add_text(fit(im), idea["text"], "top")      # text always sits in the sky area
     return None
 
 
@@ -241,11 +266,13 @@ def main():
 
     if mode == "test":
         TEST_DIR.mkdir(exist_ok=True)
-        for k in range(4):
+        for old in TEST_DIR.glob("test_*"):
+            old.unlink()
+        for k in range(4):                 # pictures 1-2 from the 9B model, 3-4 from the 4B model, to compare
             if not ideas:
                 break
             idea = ideas.pop(0)
-            pic = make_picture(idea)
+            pic = make_picture(idea, IMAGE_AIS if k < 2 else IMAGE_AIS[1:])
             if pic:
                 pic.save(TEST_DIR / f"test_{k + 1}.jpg", quality=92)
                 (TEST_DIR / f"test_{k + 1}.txt").write_text(json.dumps(idea, indent=1), encoding="utf-8")
@@ -288,7 +315,7 @@ def main():
     # top up the reserve while the image AIs are working
     if posted and len(reserve_files()) < RESERVE_TARGET and ideas:
         idea = ideas.pop(0)
-        pic = make_picture(idea)
+        pic = make_picture(idea, RESERVE_AIS)
         if pic:
             name = RESERVE / f"{datetime.now(timezone.utc):%Y%m%d%H%M%S}.jpg"
             pic.save(name, quality=92); history.append(idea["scene"])
