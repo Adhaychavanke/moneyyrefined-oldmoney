@@ -1,7 +1,12 @@
 {
  "last_line": {
-  "mafia": "Money is money, legal or illegal.",
+  "mafia": "MAFIA",
   "old money": "WEALTH",
   "classy": "Rich Class"
- }
+ },
+ "track_uses": {
+  "1s6-ip8O7dQDd6CiOs6Y5t74bbaV--t6H": 1
+ },
+ "theme_i": 1,
+ "last_slot": "2026-12-26T22:37:00+05:30"
 }
