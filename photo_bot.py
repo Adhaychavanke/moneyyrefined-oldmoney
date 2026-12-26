@@ -42,10 +42,25 @@ W, H = 1080, 1350                         # 4:5, the best photo shape for the Fa
 IDEAS_BELOW = 12                          # ask the AI for more ideas below this
 RESERVE_TARGET = 8                        # keep this many spare pictures ready
 LOOK = (". High-end luxury lifestyle photo, like a millionaire's Instagram, shot on iPhone 15 Pro, expensive, clean, "
-        "golden hour or night light, photorealistic. Real brand logos clearly visible where they appear (Rolls-Royce, Ferrari, "
-        "Lamborghini, Mercedes G-Wagon, Porsche, Chanel, Hermes, Dior, Louis Vuitton, Cartier, Rolex). Cars are brand new, "
-        "perfectly shaped and accurate to the real model. People seen from behind or side-on, stylish, not posing for the camera. "
+        "golden hour or night light, photorealistic. Cars are brand new, perfectly shaped and accurate to the real model; "
+        "designer bags and watches look genuine and expensive. People seen from behind or side-on, stylish, not posing. "
         "Clear sky or calm space in the top quarter. License plates blank, no captions or random text.")
+# If the image AI's safety filter flags a picture (it can be strict about brand logos), the bot tries again
+# with brand names swapped for plain descriptions.
+SOFTER = {"Rolls-Royce": "luxury British limousine", "Ferrari": "Italian supercar", "Lamborghini": "Italian supercar",
+          "Mercedes G-Wagon": "black luxury SUV", "G-Wagon": "black luxury SUV", "Porsche 911": "sports car",
+          "Porsche": "sports car", "Bentley": "luxury grand tourer", "Maybach": "luxury sedan", "Gulfstream": "private jet",
+          "Chanel": "designer", "Hermes": "designer", "Dior": "designer", "Louis Vuitton": "designer", "Cartier": "jewellery",
+          "Coach": "designer", "Rolex": "luxury watch", "Patek Philippe": "luxury watch", "Lamborghini Urus": "luxury SUV",
+          "Range Rover": "luxury SUV", "Cullinan": "SUV", "Aston Martin": "British sports car", "McLaren": "supercar"}
+
+
+def soften(prompt):
+    for k in sorted(SOFTER, key=len, reverse=True):
+        prompt = re.sub(re.escape(k), SOFTER[k], prompt, flags=re.I)
+    return prompt
+
+
 REFS = HERE / "photo_refs"                # competitor-style photos used ONLY as a style guide (delete the folder to stop)
 REF_PROMPT = ("Make a completely new photo. Use image 0 only as a guide for photo style, colour grading, lighting and "
               "luxury feel; do not copy its people, scene or any text from it. The new photo: ")
@@ -121,12 +136,18 @@ def cloudflare_flux2(model, prompt, use_ref=True):
         files["input_image_0"] = (ref.name, ref.read_bytes(), "image/jpeg")
         prompt = REF_PROMPT + prompt
     files["prompt"] = (None, prompt)
-    r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/@cf/black-forest-labs/{model}",
-                      headers={"Authorization": f"Bearer {key}"}, timeout=180, files=files)
-    if r.status_code != 200:
+    for attempt in range(2):
+        r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/@cf/black-forest-labs/{model}",
+                          headers={"Authorization": f"Bearer {key}"}, timeout=180, files=files)
+        if r.status_code == 200:
+            return ok_image(base64.b64decode(r.json()["result"]["image"]))
         print(f"Cloudflare {model} {r.status_code}: {r.text[:300]}")
+        if "flagged" in r.text and attempt == 0:
+            print("Safety filter flagged it - trying again with brand names replaced")
+            files["prompt"] = (None, soften(files["prompt"][1]))
+            continue
         return None
-    return ok_image(base64.b64decode(r.json()["result"]["image"]))
+    return None
 
 
 def cloudflare_9b(prompt, seed):        # best quality; ~1,500 of the 10,000 free daily units per picture
