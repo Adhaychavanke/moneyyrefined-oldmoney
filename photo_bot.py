@@ -108,7 +108,7 @@ def cloudflare(prompt, seed):
     if not (acc and key):
         return None
     r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/@cf/black-forest-labs/flux-1-schnell",
-                      headers={"Authorization": f"Bearer {key}"}, json={"prompt": prompt, "steps": 8, "seed": seed},
+                      headers={"Authorization": f"Bearer {key}"}, json={"prompt": prompt, "steps": 8},
                       timeout=120)
     if r.status_code != 200:
         print(f"Cloudflare {r.status_code}: {r.text[:200]}")
@@ -120,11 +120,15 @@ def pollinations(prompt, seed):
     url = (f"https://image.pollinations.ai/prompt/{quote(prompt)}?width={W}&height={H}"
            f"&model=flux&nologo=true&private=true&seed={seed}")
     key = os.environ.get("POLLINATIONS_API_KEY")
-    r = requests.get(url, headers={"Authorization": f"Bearer {key}"} if key else {}, timeout=180)
-    if r.status_code != 200:
+    for attempt in range(3):                       # busy (429/503): wait and try again
+        r = requests.get(url, headers={"Authorization": f"Bearer {key}"} if key else {}, timeout=90)
+        if r.status_code == 200:
+            return ok_image(r.content)
         print(f"Pollinations {r.status_code}: {r.text[:200]}")
-        return None
-    return ok_image(r.content)
+        if r.status_code not in (429, 500, 502, 503):
+            break
+        time.sleep(15 * (attempt + 1))
+    return None
 
 
 def huggingface(prompt, seed):
@@ -140,7 +144,7 @@ def huggingface(prompt, seed):
     return ok_image(r.content)
 
 
-def ai_horde(prompt, seed, wait=480):
+def ai_horde(prompt, seed, wait=300):
     key = os.environ.get("HORDE_API_KEY") or "0000000000"     # 0000000000 = free anonymous queue
     hdr = {"apikey": key, "Client-Agent": "moneyyrefined-bot:1.0:github"}
     r = requests.post("https://aihorde.net/api/v2/generate/async", headers=hdr, timeout=60, json={
@@ -168,6 +172,7 @@ IMAGE_AIS = [("Cloudflare", cloudflare), ("Pollinations", pollinations), ("Huggi
 def make_picture(idea):
     prompt = idea["scene"] + LOOK
     for name, fn in IMAGE_AIS:
+        print(f"Trying {name}...", flush=True)
         try:
             im = fn(prompt, random.randint(1, 2**31 - 1))
         except Exception as e:
