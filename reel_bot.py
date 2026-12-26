@@ -98,13 +98,24 @@ def pick_track(theme, state):
 
 
 # ---------- shots ----------
+BORROW = {"classy": "old money", "mafia": None, "old money": None}   # classy is the smallest group
+MIN_POOL = 150
+
+
 def theme_shots(theme):
     idx = load_json(INDEX, {})
-    out = []
+    out, extra = [], []
     for fid, rec in idx.items():
         for s in rec.get("shots", []):
-            if s.get("keep") and s.get("ok", True) and theme in s.get("themes", []):
+            if not (s.get("keep") and s.get("ok", True)):
+                continue
+            th = s.get("themes", [])
+            if theme in th:
                 out.append(dict(s, file=fid))
+            elif BORROW.get(theme) in th and s.get("cat") in ("men", "houses", "details"):
+                extra.append(dict(s, file=fid))          # calm, elegant old-money shots suit classy reels too
+    if len(out) < MIN_POOL:
+        out += extra
     return out
 
 

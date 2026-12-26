@@ -67,7 +67,7 @@ def keep(shot):
     """Dark shots are judged against a lower bar, so night footage survives."""
     if shot["height"] < 700 or shot["bright"] < 12:   # low-res, or black/fade frames
         return False
-    bar = 60 if shot["bright"] < 60 else 110
+    bar = 35 if shot["bright"] < 60 else 60       # loosened after the first review: 110 threw away good 720p shots
     return shot["sharp"] >= bar
 
 

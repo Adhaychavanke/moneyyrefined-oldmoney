@@ -8,7 +8,9 @@ import librosa
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 W, H = 1080, 1920
-FONT = os.path.join(os.path.dirname(__file__), "fonts", "EBGaramond.ttf")
+_HERE = os.path.dirname(os.path.abspath(__file__))
+FONT = next((p for p in (os.path.join(_HERE, "fonts", "EBGaramond.ttf"), os.path.join(_HERE, "EBGaramond.ttf"))
+             if os.path.exists(p)), os.path.join(_HERE, "EBGaramond.ttf"))   # main folder or fonts/
 TEXT_SIZE = 58
 TEXT_Y = 0.52          # centre of the text, as a share of the height (just below middle)
 MIN_PIECE = 0.45       # beats closer than this are merged (every 2nd beat)

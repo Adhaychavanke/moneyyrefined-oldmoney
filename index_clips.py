@@ -175,6 +175,35 @@ def main():
             if done % 10 == 0:
                 save_index(idx)
                 print(f"{done} clips scanned this run")
+    # shots the older, stricter quality filter threw away get a second look (and AI tags) now
+    with tempfile.TemporaryDirectory() as tmp:
+        for fid, rec in idx.items():
+            if time.time() - t0 > TIME_BUDGET:
+                break
+            redo = [s for s in rec.get("shots", []) if "themes" not in s and keep(dict(s))]
+            if not redo:
+                continue
+            try:
+                path = download(fid, Path(tmp) / "clip.mp4")
+            except Exception as e:
+                print(f"Re-check of {rec.get('name')} failed: {e}")
+                continue
+            for i in range(0, len(redo), BATCH):
+                chunk = redo[i:i + BATCH]
+                jpgs = [thumb(path, (s["start"] + s["end"]) / 2) for s in chunk]
+                if any(j is None for j in jpgs):
+                    continue
+                tags = tag_batch(jpgs)
+                if tags is None:
+                    break
+                for s, t, j in zip(chunk, tags, jpgs):
+                    s["keep"] = True
+                    s["themes"] = [x for x in t.get("themes", []) if x in THEMES] or ["old money"]
+                    s["cat"] = t.get("cat") if t.get("cat") in CATS else "houses"
+                    s["ok"] = bool(t.get("ok", True))
+                time.sleep(4)
+            path.unlink(missing_ok=True)
+            print(f"Re-checked {len(redo)} shots of {rec.get('name')}")
     save_index(idx)
     shots = [s for r in idx.values() for s in r.get("shots", [])]
     usable = [s for s in shots if s.get("keep") and s.get("ok", True) and "themes" in s]
