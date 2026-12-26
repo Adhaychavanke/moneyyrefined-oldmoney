@@ -1,0 +1,5 @@
+{
+ "scene": "four young men in hoodies seen from behind in a huge clean garage, looking through tall windows, a black Ferrari, a grey Bentley, a blue Porsche 911 and a white Porsche parked in front of them",
+ "text": "We made it.",
+ "pos": "middle"
+}
