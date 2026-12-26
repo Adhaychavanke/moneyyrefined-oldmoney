@@ -41,9 +41,14 @@ FONT = next((p for p in (HERE / "fonts" / "EBGaramond.ttf", HERE / "EBGaramond.t
 W, H = 1080, 1350                         # 4:5, the best photo shape for the Facebook feed
 IDEAS_BELOW = 12                          # ask the AI for more ideas below this
 RESERVE_TARGET = 8                        # keep this many spare pictures ready
-LOOK = (". Candid photo taken on an iPhone, photorealistic, natural warm light, real skin texture, realistic hands, "
-        "people seen from behind or side-on, not posing for the camera, vertical 4:5 framing with empty sky or "
-        "calm space in the top quarter. No text, no signs, no writing anywhere, blank license plates, no watermark.")
+LOOK = (". High-end luxury lifestyle photo, like a millionaire's Instagram, shot on iPhone 15 Pro, expensive, clean, "
+        "golden hour or night light, photorealistic. Real brand logos clearly visible where they appear (Rolls-Royce, Ferrari, "
+        "Lamborghini, Mercedes G-Wagon, Porsche, Chanel, Hermes, Dior, Louis Vuitton, Cartier, Rolex). Cars are brand new, "
+        "perfectly shaped and accurate to the real model. People seen from behind or side-on, stylish, not posing for the camera. "
+        "Clear sky or calm space in the top quarter. License plates blank, no captions or random text.")
+REFS = HERE / "photo_refs"                # competitor-style photos used ONLY as a style guide (delete the folder to stop)
+REF_PROMPT = ("Make a completely new photo. Use image 0 only as a guide for photo style, colour grading, lighting and "
+              "luxury feel; do not copy its people, scene or any text from it. The new photo: ")
 
 
 # ---------- ideas ----------
@@ -104,22 +109,32 @@ def ok_image(data):
     return im
 
 
-def cloudflare_flux2(model, prompt):
-    """FLUX.2 [klein] on Cloudflare: much more realistic than FLUX.1 schnell."""
+def cloudflare_flux2(model, prompt, use_ref=True):
+    """FLUX.2 [klein] on Cloudflare, optionally with one style reference picture."""
     acc, key = os.environ.get("CF_ACCOUNT_ID"), os.environ.get("CF_API_TOKEN")
     if not (acc and key):
         return None
+    files = {"width": (None, "1088"), "height": (None, "1360")}
+    refs = (sorted(REFS.glob("*.jpg")) + sorted(HERE.glob("ref*.jpg"))) if use_ref else []   # photo_refs/ or main folder
+    if refs:
+        ref = random.choice(refs)
+        files["input_image_0"] = (ref.name, ref.read_bytes(), "image/jpeg")
+        prompt = REF_PROMPT + prompt
+    files["prompt"] = (None, prompt)
     r = requests.post(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/@cf/black-forest-labs/{model}",
-                      headers={"Authorization": f"Bearer {key}"}, timeout=180,
-                      files={"prompt": (None, prompt), "width": (None, "1088"), "height": (None, "1360")})
+                      headers={"Authorization": f"Bearer {key}"}, timeout=180, files=files)
     if r.status_code != 200:
-        print(f"Cloudflare {model} {r.status_code}: {r.text[:200]}")
+        print(f"Cloudflare {model} {r.status_code}: {r.text[:300]}")
         return None
     return ok_image(base64.b64decode(r.json()["result"]["image"]))
 
 
-def cloudflare_9b(prompt, seed):        # best quality; ~1,450 of the 10,000 free daily units per picture
+def cloudflare_9b(prompt, seed):        # best quality; ~1,500 of the 10,000 free daily units per picture
     return cloudflare_flux2("flux-2-klein-9b", prompt)
+
+
+def cloudflare_9b_noref(prompt, seed):  # same model without the style reference (used in test mode to compare)
+    return cloudflare_flux2("flux-2-klein-9b", prompt, use_ref=False)
 
 
 def cloudflare_4b(prompt, seed):        # cheaper backup; ~210 units per picture
@@ -189,7 +204,7 @@ def ai_horde(prompt, seed, wait=300):
 
 
 IMAGE_AIS = [("Cloudflare FLUX.2 klein 9B", cloudflare_9b), ("Cloudflare FLUX.2 klein 4B", cloudflare_4b),
-             ("Pollinations", pollinations), ("Cloudflare FLUX.1", cloudflare), ("Hugging Face", huggingface),
+             ("Cloudflare FLUX.1", cloudflare), ("Hugging Face", huggingface), ("Pollinations", pollinations),
              ("AI Horde", ai_horde)]
 RESERVE_AIS = IMAGE_AIS[1:]          # spare pictures use the cheaper models, so the 9B daily allowance goes to posts
 
@@ -268,11 +283,11 @@ def main():
         TEST_DIR.mkdir(exist_ok=True)
         for old in TEST_DIR.glob("test_*"):
             old.unlink()
-        for k in range(4):                 # pictures 1-2 from the 9B model, 3-4 from the 4B model, to compare
+        for k in range(4):                 # all 9B: pictures 1-2 WITH the style reference, 3-4 WITHOUT, to compare
             if not ideas:
                 break
             idea = ideas.pop(0)
-            pic = make_picture(idea, IMAGE_AIS if k < 2 else IMAGE_AIS[1:])
+            pic = make_picture(idea, [IMAGE_AIS[0]] if k < 2 else [("9B no reference", cloudflare_9b_noref)])
             if pic:
                 pic.save(TEST_DIR / f"test_{k + 1}.jpg", quality=92)
                 (TEST_DIR / f"test_{k + 1}.txt").write_text(json.dumps(idea, indent=1), encoding="utf-8")
