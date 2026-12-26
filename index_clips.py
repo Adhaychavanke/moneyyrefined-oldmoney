@@ -23,7 +23,7 @@ import cv2
 from PIL import Image, ImageDraw, ImageFont
 
 from common import HERE, gemini_text
-from drive import download, list_folder
+from drive import Blocked, download, list_folder
 from scan import keep, scan
 
 CLIPS_FOLDER = os.environ.get("CLIPS_FOLDER_ID") or "1ZGHlH8fLWC8l_R77BWpODhHZmGvf107e"
@@ -167,6 +167,9 @@ def main():
                 break
             try:
                 rec = process(f, tmp)
+            except Blocked as e:
+                print(f"{e} - stopping this run, the rest is tried next run")
+                break
             except Exception as e:
                 print(f"Skipping {f['name']} for now: {e}")
                 tries = idx.get(f["id"], {}).get("tries", 0) + 1
@@ -194,6 +197,9 @@ def main():
                 continue
             try:
                 path = download(fid, Path(tmp) / "clip.mp4")
+            except Blocked as e:
+                print(f"{e} - stopping the re-check for this run")
+                break
             except Exception as e:
                 print(f"Re-check of {rec.get('name')} failed: {e}")
                 continue
