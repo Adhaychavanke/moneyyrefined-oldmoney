@@ -172,3 +172,44 @@ def post_reel(video, caption):
     if f.status_code != 200:
         raise RuntimeError(f"Facebook reel finish error: {f.text}")
     return video_id
+
+
+def post_reel_instagram(video, caption):
+    """Post a Reel on the Instagram account linked to the Page (needs IG_TOKEN).
+    Uploads the file directly (resumable upload), waits for processing, publishes. Returns the link."""
+    import time as _t
+    token, page = os.environ.get("IG_TOKEN", "").strip(), os.environ["FB_PAGE_ID"]
+    if not token:
+        raise RuntimeError("IG_TOKEN secret is missing")
+    acct = requests.get(f"{GRAPH}/{page}", timeout=60, params={
+        "fields": "instagram_business_account", "access_token": token}).json().get("instagram_business_account")
+    if not acct:
+        raise RuntimeError("No Instagram account linked to the Page")
+    ig = acct["id"]
+    r = requests.post(f"{GRAPH}/{ig}/media", timeout=60, data={
+        "media_type": "REELS", "upload_type": "resumable", "caption": caption,
+        "share_to_feed": "true", "access_token": token})
+    if r.status_code != 200:
+        raise RuntimeError(f"Instagram container error: {r.text[:300]}")
+    cid = r.json()["id"]
+    uri = r.json().get("uri") or f"https://rupload.facebook.com/ig-api-upload/v23.0/{cid}"
+    data = Path(video).read_bytes()
+    u = requests.post(uri, data=data, timeout=300, headers={
+        "Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(data))})
+    if u.status_code != 200:
+        raise RuntimeError(f"Instagram upload error: {u.text[:300]}")
+    st = {}
+    for _ in range(40):
+        st = requests.get(f"{GRAPH}/{cid}", timeout=60,
+                          params={"fields": "status_code,status", "access_token": token}).json()
+        if st.get("status_code") in ("FINISHED", "ERROR", "EXPIRED"):
+            break
+        _t.sleep(10)
+    if st.get("status_code") != "FINISHED":
+        raise RuntimeError(f"Instagram processing failed: {st}")
+    p = requests.post(f"{GRAPH}/{ig}/media_publish", timeout=60, data={"creation_id": cid, "access_token": token})
+    if p.status_code != 200:
+        raise RuntimeError(f"Instagram publish error: {p.text[:300]}")
+    mid = p.json()["id"]
+    return requests.get(f"{GRAPH}/{mid}", timeout=60,
+                        params={"fields": "permalink", "access_token": token}).json().get("permalink", mid)

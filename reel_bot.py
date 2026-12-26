@@ -20,7 +20,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from common import HERE, due_slot, post_reel
+from common import HERE, due_slot, post_reel, post_reel_instagram
 from drive import download, list_folder, subfolders
 from make_reel import beat_pieces, pick_shots, render
 
@@ -209,7 +209,23 @@ def main():
         save()
         print(f"Could not make a reel: {e}")
         sys.exit(1)
-    post_reel(out, caption(text))
+    # Facebook first, then Instagram. If one fails, the other still posts.
+    posted_any = False
+    try:
+        post_reel(out, caption(text))
+        print("Posted on Facebook")
+        posted_any = True
+    except Exception as e:
+        print(f"Facebook post failed (Instagram still goes ahead): {e}")
+    if os.environ.get("IG_TOKEN", "").strip():
+        try:
+            print(f"Posted on Instagram: {post_reel_instagram(out, caption(text))}")
+            posted_any = True
+        except Exception as e:
+            print(f"Instagram post failed: {e}")
+    if not posted_any:
+        save()
+        sys.exit(1)
     state["theme_i"] = state.get("theme_i", 0) + 1
     if slot:
         state["last_slot"] = slot.isoformat()
