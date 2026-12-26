@@ -1,5 +1,0 @@
-{
- "scene": "a young couple in cream knitwear taking a mirror selfie inside a Mercedes G-Wagon, the wife holding a baby, Chanel and Dior bags on the back seat, autumn street outside",
- "text": "the future I want",
- "pos": "middle"
-}

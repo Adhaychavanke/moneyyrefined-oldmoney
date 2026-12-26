@@ -1,5 +1,0 @@
-{
- "scene": "a woman in a black halter dress and sunglasses relaxing in the back seat of a Rolls-Royce, surrounded by Hermes, Chanel, Dior, Cartier and Louis Vuitton shopping bags with white camellias",
- "text": "Manifesting this.",
- "pos": "top"
-}

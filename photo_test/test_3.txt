@@ -1,5 +1,5 @@
 {
- "scene": "two friends lying on the polished floor of a night-time gas station between a black Porsche 911 and a silver Porsche 911, a leather duffel bag, AirPods Max and car keys between them",
- "text": "Future",
+ "scene": "two men in white linen shirts on the deck of a classic wooden Riva boat speeding past the Amalfi coast at sunset",
+ "text": "Loyalty over everything.",
  "pos": "top"
 }

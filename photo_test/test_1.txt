@@ -1,5 +1,0 @@
-{
- "scene": "a man's hand wearing a silver Rolex holding a cappuccino on a marble terrace table, a green Lamborghini Huracan and a black Rolls-Royce Ghost parked below by a lake with autumn trees",
- "text": "One day.",
- "pos": "top"
-}
