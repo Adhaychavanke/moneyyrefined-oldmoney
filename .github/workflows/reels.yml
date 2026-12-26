@@ -1,0 +1,53 @@
+name: MoneyyRefined reels
+
+on:
+  schedule:
+    # Reel times in India time: 12:07, 1:37, 2:37, 4:37, 6:37, 7:37, 9:37 AM and 6:37, 7:37, 10:37 PM
+    # (UTC = India time minus 5:30)
+    - cron: "37 18 * * *"
+    - cron: "7 1,2,4,13,14,17,20,21,23 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "normal / test (3 sample reels, post nothing) / now (post one now)"
+        default: "test"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: moneyyrefined-reels
+  cancel-in-progress: false
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: pip install -r requirements.txt
+      - run: python -u reel_bot.py
+        env:
+          MODE: ${{ github.event.inputs.mode || 'normal' }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          POLLINATIONS_API_KEY: ${{ secrets.POLLINATIONS_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      - name: Save progress
+        if: always()
+        run: |
+          git config user.name "reel-bot"
+          git config user.email "reel-bot@users.noreply.github.com"
+          for f in reel_state.json reel_used.txt reel_lines.json reel_lines_history.txt reel_test; do [ -e "$f" ] && git add -A "$f"; done
+          git commit -m "reel bot" || echo "nothing to save"
+          git pull --rebase || true
+          git push
