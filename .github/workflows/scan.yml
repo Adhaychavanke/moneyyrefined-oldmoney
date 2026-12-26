@@ -1,0 +1,40 @@
+name: MoneyyRefined clip scan
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"      # every 3 hours: scans new clips (quick when nothing is new)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: moneyyrefined-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: pip install -r requirements.txt
+      - run: python -u index_clips.py
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+      - name: Save progress
+        if: always()
+        run: |
+          git config user.name "scan-bot"
+          git config user.email "scan-bot@users.noreply.github.com"
+          for f in clips_index.json review; do [ -e "$f" ] && git add -A "$f"; done
+          git commit -m "clip scan" || echo "nothing to save"
+          git pull --rebase || true
+          git push
