@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pillow requests
-      - run: python photo_bot.py
+      - run: python -u photo_bot.py
         env:
           MODE: ${{ github.event.inputs.mode || 'normal' }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
