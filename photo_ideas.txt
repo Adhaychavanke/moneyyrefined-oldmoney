@@ -1,5 +1,3 @@
-{"scene": "two men in tailored wool overcoats seen from behind, leaning against the balcony glass of a luxury penthouse, looking out at a line of private jets on the tarmac below at dusk", "text": "Same table, same dream.", "pos": "top"}
-{"scene": "a modern glass and limestone mansion illuminated at dusk, a matte black Ferrari SF90 and a matching Mercedes G-Wagon parked side by side in the polished concrete driveway", "text": "Manifesting this.", "pos": "top"}
 {"scene": "a man and woman walking toward a waiting Gulfstream jet on a sunlit runway, carrying matching leather weekend bags, captured from a low angle with warm lens flare", "text": "The future I want.", "pos": "top"}
 {"scene": "a woman in oversized sunglasses sitting in the back seat of a Rolls-Royce Phantom, surrounded by shopping bags from Hermes, Chanel, and Cartier, looking out the window at city lights", "text": "Levels.", "pos": "top"}
 {"scene": "close-up of a hand wearing a vintage Rolex Day-Date, holding a porcelain espresso cup on a marble balustrade overlooking a harbor filled with superyachts at golden hour", "text": "Morning views.", "pos": "top"}
