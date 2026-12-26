@@ -12,7 +12,8 @@ import requests
 
 GRAPH = "https://graph.facebook.com/v23.0"
 REPO = os.environ.get("GITHUB_REPOSITORY", "Adhaychavanke/moneyyrefined-oldmoney")
-VIDEO = f"https://raw.githubusercontent.com/{REPO}/main/reel_test/classy.mp4"
+REEL = (os.environ.get("REEL") or "old_money").strip()          # which test reel: classy / old_money / mafia
+VIDEO = f"https://raw.githubusercontent.com/{REPO}/main/reel_test/{REEL}.mp4"
 CAPTION = "#oldmoney #luxurylifestyle #millionaire #classy"
 
 
