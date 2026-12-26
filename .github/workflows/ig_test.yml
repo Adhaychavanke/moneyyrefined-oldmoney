@@ -1,7 +1,11 @@
 name: Instagram test
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      reel:
+        description: "Which test reel to post: old_money / mafia / classy"
+        default: "old_money"
 
 jobs:
   ig:
@@ -15,5 +19,6 @@ jobs:
       - run: pip install requests
       - run: python -u ig_test.py
         env:
+          REEL: ${{ github.event.inputs.reel }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
