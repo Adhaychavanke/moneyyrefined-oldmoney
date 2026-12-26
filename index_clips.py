@@ -31,6 +31,7 @@ INDEX = HERE / "clips_index.json"
 REVIEW = HERE / "review"
 TIME_BUDGET = float(os.environ.get("TIME_BUDGET_MIN") or 45) * 60
 BATCH = 16                                   # shots per Gemini request
+TAG_VERSION = 2                              # raise this to make every clip get tagged again with the newest rules
 THEMES = ["mafia", "old money", "classy"]
 CATS = ["men", "cars", "houses", "jets", "details"]
 VIDEO_TYPES = ("video/",)
@@ -38,7 +39,8 @@ VIDEO_TYPES = ("video/",)
 TAG_PROMPT = f"""You are sorting short video shots for an old-money / luxury Facebook page.
 For each numbered image, decide:
 - "themes": one or more of {THEMES}
-    mafia = dark, night, black suits, groups of serious men, black cars/convoys, cigars, smoky lounges, power
+    mafia = masculine power: convoys and black cars/SUVs, men smoking cigars, black suits, serious groups of men,
+            bodyguards, smoky lounges, money, watches (day or night)
     old money = daylight wealth: mansions, estates, castles, yachts, jets, helicopters, supercars, Riviera views
     classy = elegance and people: women in gowns, couples, linen/white suits, tea, fine dining, libraries, horses, tennis, pools
 - "cat": exactly one of {CATS}
@@ -119,7 +121,7 @@ def process(f, tmp):
                 add_to_sheet("rejected", j, "AI: bad")
         time.sleep(4)                        # stay under Gemini's free per-minute limit
     path.unlink(missing_ok=True)
-    return {"name": f["name"], "folder": f.get("folder", ""), "shots": shots}
+    return {"name": f["name"], "folder": f.get("folder", ""), "shots": shots, "tag_v": TAG_VERSION}
 
 
 SHEET_COLS, TILE_W, TILE_H, SHEET_MAX = 10, 128, 228, 80
@@ -175,13 +177,16 @@ def main():
             if done % 10 == 0:
                 save_index(idx)
                 print(f"{done} clips scanned this run")
-    # shots the older, stricter quality filter threw away get a second look (and AI tags) now
+    # second look: shots the older, stricter filter threw away, and clips tagged with older rules (re-tag)
     with tempfile.TemporaryDirectory() as tmp:
         for fid, rec in idx.items():
             if time.time() - t0 > TIME_BUDGET:
                 break
-            redo = [s for s in rec.get("shots", []) if "themes" not in s and keep(dict(s))]
+            stale = rec.get("tag_v", 1) < TAG_VERSION
+            redo = [s for s in rec.get("shots", []) if keep(dict(s)) and (stale or "themes" not in s)]
             if not redo:
+                if stale:
+                    rec["tag_v"] = TAG_VERSION
                 continue
             try:
                 path = download(fid, Path(tmp) / "clip.mp4")
@@ -202,8 +207,13 @@ def main():
                     s["cat"] = t.get("cat") if t.get("cat") in CATS else "houses"
                     s["ok"] = bool(t.get("ok", True))
                 time.sleep(4)
+            else:
+                rec["tag_v"] = TAG_VERSION        # every batch went through: this clip is up to date
             path.unlink(missing_ok=True)
             print(f"Re-checked {len(redo)} shots of {rec.get('name')}")
+            rechecked = locals().get("rechecked", 0) + 1
+            if rechecked % 10 == 0:
+                save_index(idx)
     save_index(idx)
     shots = [s for r in idx.values() for s in r.get("shots", [])]
     usable = [s for s in shots if s.get("keep") and s.get("ok", True) and "themes" in s]

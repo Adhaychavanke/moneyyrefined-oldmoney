@@ -37,11 +37,20 @@ def beat_pieces(audio, max_len):
     return out, dur
 
 
+# Share of each reel per category. Fewer "men" shots: the audience prefers cars, places, yachts and details.
+CAT_SHARE = {"men": 0.15, "cars": 0.25, "houses": 0.25, "jets": 0.20, "details": 0.15}
+
+
 def plan_categories(shots, n, rng):
-    """Spread n pieces evenly over the categories (men, cars, houses...)."""
-    cats = sorted({s.get("cat", "any") for s in shots})
-    rng.shuffle(cats)
-    plan = [cats[i % len(cats)] for i in range(n)]       # 10 pieces, 5 cats -> 2 each
+    """Spread n pieces over the categories by CAT_SHARE (only categories that have shots)."""
+    cats = [c for c in CAT_SHARE if any(s.get("cat") == c for s in shots)] or \
+        sorted({s.get("cat", "any") for s in shots})
+    share = {c: CAT_SHARE.get(c, 0.2) for c in cats}
+    tot = sum(share.values())
+    exact = {c: n * share[c] / tot for c in cats}
+    plan = [c for c in cats for _ in range(int(exact[c]))]
+    for c in sorted(cats, key=lambda c: exact[c] - int(exact[c]), reverse=True)[:n - len(plan)]:
+        plan.append(c)
     rng.shuffle(plan)
     for _ in range(50):                                    # avoid same category back to back
         bad = [i for i in range(1, n) if plan[i] == plan[i - 1]]
@@ -64,7 +73,7 @@ def pick_shots(shots, pieces, rng, used_orders, max_per_file=2):
                    [s for s in shots if ok(s)]                 # fall back if a category runs dry
             if not pool:
                 break
-            s = rng.choice(pool); used.add(id(s)); per_file[s["file"]] = per_file.get(s["file"], 0) + 1
+            s = rng.choices(pool, weights=[x.get("w", 1) for x in pool])[0]; used.add(id(s)); per_file[s["file"]] = per_file.get(s["file"], 0) + 1
             start = round(rng.uniform(s["start"], s["end"] - need), 2)
             chosen.append((s, start, need))
         if len(chosen) < len(pieces):
@@ -77,7 +86,7 @@ def pick_shots(shots, pieces, rng, used_orders, max_per_file=2):
     raise RuntimeError("not enough suitable shots for this track")
 
 
-CAPS_SIZE = 96          # one/two-word ALL CAPS lines (MAFIA, RICH) are bigger
+CAPS_SIZE = 60          # one/two-word ALL CAPS lines (MAFIA, RICH)
 CAPS_SPACING = 0.18     # extra space between letters, as a share of the font size
 
 

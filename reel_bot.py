@@ -94,11 +94,15 @@ CATS = ["men", "cars", "houses", "jets", "details"]
 MIN_PER_CAT = 12          # if a theme has fewer shots than this in a category, it borrows that category
 
 
+PREFER_FOLDER = "nstopwealth"   # clips from this Drive folder are picked 3x as often (better quality)
+PREFER_WEIGHT = 3
+
+
 def borrowable(theme, s):
     """Shots from other themes that still fit this theme's mood."""
     th = s.get("themes", [])
-    if theme == "mafia":                    # only dark / night shots fit mafia
-        return s.get("bright", 255) < 85
+    if theme == "mafia":                    # masculine and powerful: cars/convoys, close-ups (cigars, watches), interiors
+        return s.get("cat") in ("cars", "details", "houses")
     if theme == "classy":                   # calm, elegant old-money shots fit classy
         return "old money" in th
     if theme == "old money":
@@ -116,15 +120,16 @@ def theme_shots(theme):
         for s in rec.get("shots", []):
             if not (s.get("keep") and s.get("ok", True)) or s.get("cat") not in CATS:
                 continue
+            w = PREFER_WEIGHT if rec.get("folder", "").lower().startswith(PREFER_FOLDER) else 1
             if theme in s.get("themes", []):
-                own[s["cat"]].append(dict(s, file=fid))
+                own[s["cat"]].append(dict(s, file=fid, w=w))
             elif borrowable(theme, s):
-                other[s["cat"]].append(dict(s, file=fid))
+                other[s["cat"]].append(dict(s, file=fid, w=w))
     out = []
     for c in CATS:
         out += own[c]
         if len(own[c]) < MIN_PER_CAT:
-            out += other[c][:max(0, 40 - len(own[c]))]
+            out += sorted(other[c], key=lambda x: -x["w"])[:max(0, 40 - len(own[c]))]
     return out
 
 
