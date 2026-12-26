@@ -54,6 +54,7 @@ def subfolders(folder_id):
 
 def download(file_id, dest):
     dest = Path(dest)
+    last = ""
     for attempt in range(4):
         try:
             with requests.get(f"{API}/{file_id}", params={"alt": "media", "key": _key()},
@@ -66,5 +67,7 @@ def download(file_id, dest):
             return dest
         except Exception as e:
             print(f"Download failed ({attempt + 1}/4): {e}")
-            time.sleep(5 * (attempt + 1))
-    raise RuntimeError(f"Could not download {file_id}")
+            last = str(e)
+            wait = 45 * (attempt + 1) if any(x in last for x in ("403", "429", "Rate", "rate", "quota")) else 5 * (attempt + 1)
+            time.sleep(wait)
+    raise RuntimeError(f"Could not download {file_id}: {last[:250]}")

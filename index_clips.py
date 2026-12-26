@@ -152,7 +152,9 @@ def main():
     t0 = time.time()
     idx = load_index()
     files = [f for f in list_folder(CLIPS_FOLDER) if f["mimeType"].startswith(VIDEO_TYPES)]
-    todo = [f for f in files if f["id"] not in idx]
+    # clips whose download failed are tried again on every run until they work (they are never given up on)
+    todo = [f for f in files if f["id"] not in idx or idx[f["id"]].get("error")]
+    todo.sort(key=lambda f: 1 if idx.get(f["id"], {}).get("error") else 0)      # new clips first, then retries
     print(f"{len(files)} clips in Drive, {len(todo)} still to scan")
     gone = set(idx) - {f["id"] for f in files}
     for g in gone:                           # clips deleted from Drive are forgotten
@@ -166,8 +168,10 @@ def main():
             try:
                 rec = process(f, tmp)
             except Exception as e:
-                print(f"Skipping {f['name']}: {e}")
-                idx[f["id"]] = {"name": f["name"], "shots": [], "error": str(e)[:200]}
+                print(f"Skipping {f['name']} for now: {e}")
+                tries = idx.get(f["id"], {}).get("tries", 0) + 1
+                idx[f["id"]] = {"name": f["name"], "folder": f.get("folder", ""), "shots": [],
+                                "error": str(e)[:300], "tries": tries}
                 continue
             if rec is None:
                 print("Gemini unavailable - stopping for now")

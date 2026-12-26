@@ -101,8 +101,11 @@ PREFER_WEIGHT = 3
 def borrowable(theme, s):
     """Shots from other themes that still fit this theme's mood."""
     th = s.get("themes", [])
-    if theme == "mafia":                    # masculine and powerful: cars/convoys, close-ups (cigars, watches), interiors
-        return s.get("cat") in ("cars", "details", "houses")
+    if theme == "mafia":                    # masculine and powerful: cars/convoys, close-ups (cigars, watches)
+        if s.get("cat") in ("cars", "details"):
+            return True
+        return s.get("cat") == "houses" and s.get("bright", 255) < 90   # only dim interiors / night places,
+                                                                        # not sunny terraces or ski slopes
     if theme == "classy":                   # calm, elegant old-money shots fit classy
         return "old money" in th
     if theme == "old money":
