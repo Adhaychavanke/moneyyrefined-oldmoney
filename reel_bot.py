@@ -20,7 +20,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from common import HERE, Dedup, ai_text, due_slot, post_reel
+from common import HERE, due_slot, post_reel
 from drive import download, list_folder, subfolders
 from make_reel import beat_pieces, pick_shots, render
 
@@ -32,12 +32,9 @@ MAX_LEN = 15.0                         # longest reel, seconds (shorter tracks g
 INDEX = HERE / "clips_index.json"
 STATE = HERE / "reel_state.json"
 USED = HERE / "reel_used.txt"          # every shot order ever posted (never repeat)
-LINES = HERE / "reel_lines.json"       # waiting text lines per theme
-LINES_HISTORY = HERE / "reel_lines_history.txt"
-STYLE = HERE / "reel_style.txt"
+LINES_FILE = HERE / "reel_lines.txt"   # the text lines you choose, per theme
 CAPTION = HERE / "reel_caption.txt"
 TEST_DIR = HERE / "reel_test"
-LINES_BELOW = 6
 
 
 def load_json(p, default):
@@ -47,32 +44,27 @@ def load_json(p, default):
         return default
 
 
-# ---------- text lines ----------
-def parse_lines(text):
-    out = []
-    for raw in (text or "").splitlines():
-        l = re.sub(r'^[\s\-\*\d\.\)"“]+|["”\s]+$', "", raw).strip()
-        parts = [p.strip() for p in l.split("||") if p.strip()]
-        if not parts or len(parts) > 2 or "#" in l:
+# ---------- text lines (from reel_lines.txt, repeats are fine) ----------
+def read_lines():
+    out, theme = {}, None
+    for raw in LINES_FILE.read_text(encoding="utf-8").splitlines():
+        l = raw.strip()
+        if not l or l.startswith("#"):
             continue
-        if all(1 <= len(p.split()) <= 10 for p in parts):
-            out.append(parts)
+        if l.startswith("[") and l.endswith("]"):
+            theme = l[1:-1].strip().lower(); out.setdefault(theme, []); continue
+        if theme:
+            out[theme].append([p.strip() for p in l.split("||") if p.strip()][:2])
     return out
 
 
-def next_line(theme, lines, dedup):
-    pool = lines.setdefault(theme, [])
-    if len(pool) < LINES_BELOW:
-        recent = "\n".join(f"- {x}" for x in dedup.seen[-60:])
-        prompt = (f"{STYLE.read_text(encoding='utf-8')}\n\nWrite 15 NEW lines for the THEME {theme}. "
-                  f"One per line, nothing else. Do not repeat or reword these:\n{recent}")
-        for parts in ai_text(prompt, parse_lines):
-            key = " / ".join(parts)
-            if not dedup.is_repeat(key):
-                dedup.add(key); pool.append(parts)
-    if not pool:
-        return None
-    return pool.pop(0)
+def next_line(theme, state, rng):
+    pool = read_lines().get(theme) or [["Rich Class"]]
+    last = state.setdefault("last_line", {}).get(theme)
+    choices = [p for p in pool if " / ".join(p) != last] or pool
+    pick = rng.choice(choices)
+    state["last_line"][theme] = " / ".join(pick)
+    return pick
 
 
 # ---------- music ----------
@@ -98,28 +90,45 @@ def pick_track(theme, state):
 
 
 # ---------- shots ----------
-BORROW = {"classy": "old money", "mafia": None, "old money": None}   # classy is the smallest group
-MIN_POOL = 150
+CATS = ["men", "cars", "houses", "jets", "details"]
+MIN_PER_CAT = 12          # if a theme has fewer shots than this in a category, it borrows that category
+
+
+def borrowable(theme, s):
+    """Shots from other themes that still fit this theme's mood."""
+    th = s.get("themes", [])
+    if theme == "mafia":                    # only dark / night shots fit mafia
+        return s.get("bright", 255) < 85
+    if theme == "classy":                   # calm, elegant old-money shots fit classy
+        return "old money" in th
+    if theme == "old money":
+        return "classy" in th
+    return False
 
 
 def theme_shots(theme):
+    """Shots for this theme. Categories the theme is short of are filled from other themes,
+    so every reel can be spread across men / cars / houses / jets / details."""
     idx = load_json(INDEX, {})
-    out, extra = [], []
+    own = {c: [] for c in CATS}
+    other = {c: [] for c in CATS}
     for fid, rec in idx.items():
         for s in rec.get("shots", []):
-            if not (s.get("keep") and s.get("ok", True)):
+            if not (s.get("keep") and s.get("ok", True)) or s.get("cat") not in CATS:
                 continue
-            th = s.get("themes", [])
-            if theme in th:
-                out.append(dict(s, file=fid))
-            elif BORROW.get(theme) in th and s.get("cat") in ("men", "houses", "details"):
-                extra.append(dict(s, file=fid))          # calm, elegant old-money shots suit classy reels too
-    if len(out) < MIN_POOL:
-        out += extra
+            if theme in s.get("themes", []):
+                own[s["cat"]].append(dict(s, file=fid))
+            elif borrowable(theme, s):
+                other[s["cat"]].append(dict(s, file=fid))
+    out = []
+    for c in CATS:
+        out += own[c]
+        if len(own[c]) < MIN_PER_CAT:
+            out += other[c][:max(0, 40 - len(own[c]))]
     return out
 
 
-def build_reel(theme, state, used, lines, dedup, out_path, rng):
+def build_reel(theme, state, used, out_path, rng):
     shots = theme_shots(theme)
     if len(shots) < 25:
         raise RuntimeError(f"Only {len(shots)} usable '{theme}' shots - run the clip scan first")
@@ -132,7 +141,7 @@ def build_reel(theme, state, used, lines, dedup, out_path, rng):
     paths = {}
     for fid in {s["file"] for s, _, _ in chosen}:
         paths[fid] = str(download(fid, tmp / f"{fid}.mp4"))
-    text = next_line(theme, lines, dedup) or ["Rich Class"]
+    text = next_line(theme, state, rng)
     total = render(chosen, str(audio), text, str(out_path), paths)
     cats = {}
     for s, _, _ in chosen:
@@ -151,16 +160,11 @@ def main():
     now = datetime.now(timezone.utc)
     state = load_json(STATE, {})
     used = set(USED.read_text().split()) if USED.exists() else set()
-    lines = load_json(LINES, {})
-    hist = LINES_HISTORY.read_text(encoding="utf-8").splitlines() if LINES_HISTORY.exists() else []
-    dedup = Dedup(hist + [" / ".join(p) for v in lines.values() for p in v])
     rng = random.Random()
 
     def save():
         STATE.write_text(json.dumps(state, indent=1))
         USED.write_text("\n".join(sorted(used)) + "\n")
-        LINES.write_text(json.dumps(lines, indent=1, ensure_ascii=False))
-        LINES_HISTORY.write_text("\n".join(hist) + "\n", encoding="utf-8")
 
     if mode == "test":
         TEST_DIR.mkdir(exist_ok=True)
@@ -168,7 +172,7 @@ def main():
             old.unlink()
         for theme in THEMES:
             try:
-                text, _ = build_reel(theme, state, used, lines, dedup, TEST_DIR / f"{theme.replace(' ', '_')}.mp4", rng)
+                text, _ = build_reel(theme, state, used, TEST_DIR / f"{theme.replace(' ', '_')}.mp4", rng)
                 (TEST_DIR / f"{theme.replace(' ', '_')}.txt").write_text(" / ".join(text))
             except Exception as e:
                 print(f"Test reel for {theme} failed: {e}")
@@ -192,13 +196,12 @@ def main():
     theme = THEMES[state.get("theme_i", 0) % len(THEMES)]
     out = HERE / "reel.mp4"
     try:
-        text, key = build_reel(theme, state, used, lines, dedup, out, rng)
+        text, key = build_reel(theme, state, used, out, rng)
     except Exception as e:
         save()
         print(f"Could not make a reel: {e}")
         sys.exit(1)
     post_reel(out, caption(text))
-    hist.append(" / ".join(text))
     state["theme_i"] = state.get("theme_i", 0) + 1
     if slot:
         state["last_slot"] = slot.isoformat()

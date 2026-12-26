@@ -77,25 +77,41 @@ def pick_shots(shots, pieces, rng, used_orders, max_per_file=2):
     raise RuntimeError("not enough suitable shots for this track")
 
 
+CAPS_SIZE = 96          # one/two-word ALL CAPS lines (MAFIA, RICH) are bigger
+CAPS_SPACING = 0.18     # extra space between letters, as a share of the font size
+
+
 def text_layer(text, path):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    font = ImageFont.truetype(FONT, TEXT_SIZE)
     d = ImageDraw.Draw(img)
-    words, lines, cur = text.split(), [], ""
-    for w in words:                      # wrap to ~85% width
-        t = (cur + " " + w).strip()
-        if d.textlength(t, font=font) > W * 0.85 and cur:
-            lines.append(cur); cur = w
-        else:
-            cur = t
-    lines.append(cur)
-    lh = int(TEXT_SIZE * 1.25)
-    y0 = int(H * TEXT_Y - lh * len(lines) / 2)
     shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sd = ImageDraw.Draw(shadow)
-    for i, ln in enumerate(lines):
-        x = (W - d.textlength(ln, font=font)) / 2
-        sd.text((x + 2, y0 + i * lh + 3), ln, font=font, fill=(0, 0, 0, 170))
-        d.text((x, y0 + i * lh), ln, font=font, fill=(255, 255, 255, 255))
+    caps = text.isupper() and len(text.split()) <= 2
+    if caps:
+        font = ImageFont.truetype(FONT, CAPS_SIZE)
+        gap = CAPS_SIZE * CAPS_SPACING
+        widths = [d.textlength(ch, font=font) for ch in text]
+        total = sum(widths) + gap * (len(text) - 1)
+        x, y = (W - total) / 2, int(H * TEXT_Y - CAPS_SIZE * 0.6)
+        for ch, w in zip(text, widths):
+            sd.text((x + 2, y + 3), ch, font=font, fill=(0, 0, 0, 170))
+            d.text((x, y), ch, font=font, fill=(255, 255, 255, 255))
+            x += w + gap
+    else:
+        font = ImageFont.truetype(FONT, TEXT_SIZE)
+        words, lines, cur = text.split(), [], ""
+        for w in words:                      # wrap to ~85% width
+            t = (cur + " " + w).strip()
+            if d.textlength(t, font=font) > W * 0.85 and cur:
+                lines.append(cur); cur = w
+            else:
+                cur = t
+        lines.append(cur)
+        lh = int(TEXT_SIZE * 1.25)
+        y0 = int(H * TEXT_Y - lh * len(lines) / 2)
+        for i, ln in enumerate(lines):
+            x = (W - d.textlength(ln, font=font)) / 2
+            sd.text((x + 2, y0 + i * lh + 3), ln, font=font, fill=(0, 0, 0, 170))
+            d.text((x, y0 + i * lh), ln, font=font, fill=(255, 255, 255, 255))
     shadow = shadow.filter(ImageFilter.GaussianBlur(4))
     Image.alpha_composite(shadow, img).save(path)
 
