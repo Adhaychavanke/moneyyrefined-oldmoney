@@ -24,17 +24,23 @@ from common import HERE, due_slot, post_reel, post_reel_instagram
 from drive import download, list_folder, subfolders
 from make_reel import beat_pieces, pick_shots, render
 
-REEL_SLOTS = ["00:07", "01:37", "02:37", "04:37", "06:37", "07:37", "09:37", "18:37", "19:37", "22:37"]
+# Which Page this run is for: "" = MoneyyRefined, "2" = the second old-money Page. Each Page keeps its own
+# schedule position, theme rotation and on/off switch, but BOTH share reel_used.txt, so a shot order
+# posted on one Page can never be posted on the other.
+PAGE = (os.environ.get("PAGE") or "").strip()
+SUFFIX = f"_{PAGE}" if PAGE else ""
+REEL_SLOTS = [t.strip() for t in os.environ.get("REEL_SLOTS", "").split(",") if t.strip()] or \
+    ["00:07", "01:37", "02:37", "04:37", "06:37", "07:37", "09:37", "18:37", "19:37", "22:37"]
 MUSIC_FOLDER = os.environ.get("MUSIC_FOLDER_ID") or "1eAU1bSGyVgAehLhCDpsUduzSAn2l4c8G"
 THEMES = ["mafia", "old money", "classy"]
 TRACK_LIFE_DAYS = 60
 MAX_LEN = 15.0                         # longest reel, seconds (shorter tracks give shorter reels)
 INDEX = HERE / "clips_index.json"
-STATE = HERE / "reel_state.json"
+STATE = HERE / f"reel_state{SUFFIX}.json"
 USED = HERE / "reel_used.txt"          # every shot order ever posted (never repeat)
 LINES_FILE = HERE / "reel_lines.txt"   # the text lines you choose, per theme
 CAPTION = HERE / "reel_caption.txt"
-TEST_DIR = HERE / "reel_test"
+TEST_DIR = HERE / f"reel_test{SUFFIX}"
 
 
 def load_json(p, default):
@@ -119,7 +125,10 @@ def theme_shots(theme):
     idx = load_json(INDEX, {})
     own = {c: [] for c in CATS}
     other = {c: [] for c in CATS}
+    only = (os.environ.get("CLIP_FOLDER") or "").strip().lower()      # e.g. Page 2 uses only "nstopwealth"
     for fid, rec in idx.items():
+        if only and not rec.get("folder", "").lower().startswith(only):
+            continue
         for s in rec.get("shots", []):
             if not (s.get("keep") and s.get("ok", True)) or s.get("cat") not in CATS:
                 continue
@@ -189,9 +198,9 @@ def main():
         print("Test reels saved in reel_test/ - nothing was posted")
         return
 
-    live = HERE / "reels_live.txt"
+    live = HERE / f"reels_live{SUFFIX}.txt"
     if mode == "normal" and not (live.exists() and live.read_text().strip().lower() == "yes"):
-        print("Reels are not switched on yet: create reels_live.txt containing yes to start posting")
+        print(f"Reels are not switched on yet: create {live.name} containing yes to start posting")
         return
     slot = due_slot(now, REEL_SLOTS)
     if mode != "now":
@@ -201,7 +210,8 @@ def main():
         if state.get("last_slot") == slot.isoformat():
             print("This slot was already posted")
             return
-    theme = THEMES[state.get("theme_i", 0) % len(THEMES)]
+    start = 1 if PAGE == "2" else 0          # Page 2 runs one theme ahead, so the two Pages differ at the same hour
+    theme = THEMES[state.get("theme_i", start) % len(THEMES)]
     out = HERE / "reel.mp4"
     try:
         text, key = build_reel(theme, state, used, out, rng)
@@ -226,7 +236,7 @@ def main():
     if not posted_any:
         save()
         sys.exit(1)
-    state["theme_i"] = state.get("theme_i", 0) + 1
+    state["theme_i"] = state.get("theme_i", start) + 1
     if slot:
         state["last_slot"] = slot.isoformat()
     save()
