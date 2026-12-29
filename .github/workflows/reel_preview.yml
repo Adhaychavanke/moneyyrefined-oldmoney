@@ -1,0 +1,54 @@
+name: Reel preview (new music)
+
+# Makes sample reels with tracks from a separate Drive folder, posts nothing.
+# Used to check a new track before it goes into the real music folder.
+on:
+  workflow_dispatch:
+    inputs:
+      music_folder:
+        description: "Drive folder that holds theme subfolders (e.g. mafia) with the tracks to try"
+        required: true
+      page:
+        description: "'' = MoneyRefined clips (all folders), '2' = ClassyLegacy (nstopwealth only)"
+        default: "2"
+      themes:
+        description: "themes to make, comma separated (repeat a theme for more samples)"
+        default: "mafia,mafia"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: moneyyrefined-reels
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: pip install -r requirements.txt
+      - run: python -u reel_bot.py
+        env:
+          MODE: test
+          PAGE: ${{ inputs.page }}
+          CLIP_FOLDER: ${{ inputs.page == '2' && 'nstopwealth' || '' }}
+          MUSIC_FOLDER_ID: ${{ inputs.music_folder }}
+          TEST_THEMES: ${{ inputs.themes }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+      - name: Save the samples
+        if: always()
+        run: |
+          git config user.name "reel-preview"
+          git config user.email "reel-bot@users.noreply.github.com"
+          for f in reel_test reel_test_2; do [ -e "$f" ] && git add -A "$f"; done
+          git commit -m "reel preview" || echo "nothing to save"
+          git pull --rebase || true
+          git push

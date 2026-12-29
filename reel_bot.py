@@ -15,6 +15,7 @@ import json
 import os
 import random
 import re
+import subprocess
 import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
@@ -142,10 +143,92 @@ def theme_shots(theme):
         out += own[c]
         if len(own[c]) < MIN_PER_CAT:
             out += sorted(other[c], key=lambda x: -x["w"])[:max(0, 40 - len(own[c]))]
-    return out
+    skip = duplicate_files(idx) | set(BAD)
+    return [s for s in out if s["file"] not in skip]
+
+
+# ---------- the same video saved twice, and clips that stutter ----------
+BAD = set()               # clips found to stutter (filled from the state file, see build_reel)
+
+
+def _sig(rec):
+    shots = rec.get("shots", [])
+    return [(s.get("len", 0), s.get("bright", 0), s.get("sharp", 0)) for s in shots]
+
+
+def _same_video(a, b):
+    """Two scan results of the same footage: same number of shots, same shot lengths and brightness."""
+    sa, sb = _sig(a), _sig(b)
+    if not sa or len(sa) != len(sb):
+        return False
+    def close(x, y):
+        (la, ba, ka), (lb, bb, kb) = x, y
+        sharp_ok = not (ka and kb) or 0.6 <= ka / kb <= 1.67      # a re-encode changes sharpness a little
+        return abs(la - lb) <= 0.15 and abs(ba - bb) <= 6 and sharp_ok
+    if len(sa) == 1 and (sa[0][0] < 3 or _stem(a.get("name", "")) != _stem(b.get("name", ""))):
+        return False                           # one shot says too little: it also needs the same name
+    return all(close(x, y) for x, y in zip(sa, sb))
+
+
+def _stem(name):
+    n = name.lower().rsplit(".", 1)[0]
+    n = re.sub(r"^(copy of )+", "", n)
+    return re.sub(r"\s*\(\d+\)$", "", n).strip()
+
+
+def duplicate_files(idx):
+    """Files that are another copy of a video already in the index (the same footage saved twice, e.g. as
+    .mp4 and .mov). The best copy (highest resolution, then sharpest) is kept and the rest are skipped,
+    so 'max 2 cuts per clip' can't be dodged by copies."""
+    def quality(fid):
+        shots = idx[fid].get("shots", [])
+        return (max((s.get("height", 0) for s in shots), default=0), sum(s.get("sharp", 0) for s in shots))
+    fids = sorted((f for f, r in idx.items() if r.get("shots")), key=lambda f: sum(s.get("len", 0) for s in idx[f]["shots"]))
+    groups, placed = [], set()
+    for i, f in enumerate(fids):
+        if f in placed:
+            continue
+        g = [f]
+        total = sum(s.get("len", 0) for s in idx[f]["shots"])
+        for h in fids[i + 1:]:
+            if sum(s.get("len", 0) for s in idx[h]["shots"]) - total > 0.5:
+                break
+            if h not in placed and _same_video(idx[f], idx[h]):
+                g.append(h)
+        placed |= set(g)
+        if len(g) > 1:
+            groups.append(g)
+    dup = set()
+    for g in groups:
+        keep = max(g, key=quality)
+        dup |= {f for f in g if f != keep}
+    return dup
+
+
+def stutters(path):
+    """True for clips that judder when turned into a 30 fps reel: 24/25/45 fps footage and
+    variable-frame-rate phone videos (e.g. slow-motion .mov). Smooth 30 and 60 fps clips pass."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "stream=r_frame_rate,avg_frame_rate", "-of", "csv=p=0", str(path)],
+                             capture_output=True, text=True, timeout=60).stdout.strip().split("\n")[0]
+        r, avg = [eval_rate(x) for x in out.strip(",").split(",")[:2]]
+    except Exception:
+        return False                      # can't tell: don't block the reel
+    if not avg:
+        return False
+    steady = abs(r - avg) <= 1.5
+    smooth = 28.5 <= avg <= 31.5 or 57 <= avg <= 62
+    return not (steady and smooth)
+
+
+def eval_rate(x):
+    a, _, b = x.partition("/")
+    return float(a) / float(b or 1) if float(b or 1) else 0.0
 
 
 def build_reel(theme, state, used, out_path, rng):
+    BAD.update(state.get("bad_clips", []))
     shots = theme_shots(theme)
     if len(shots) < 25:
         raise RuntimeError(f"Only {len(shots)} usable '{theme}' shots - run the clip scan first")
@@ -154,10 +237,23 @@ def build_reel(theme, state, used, out_path, rng):
     tmp = Path(tempfile.mkdtemp())
     audio = download(track["id"], tmp / ("track" + Path(track["name"]).suffix.lower()))
     pieces, dur = beat_pieces(str(audio), MAX_LEN)
-    chosen, key = pick_shots(shots, pieces, rng, used)
+    bad = state.setdefault("bad_clips", [])
     paths = {}
-    for fid in {s["file"] for s, _, _ in chosen}:
-        paths[fid] = str(download(fid, tmp / f"{fid}.mp4"))
+    for attempt in range(6):              # a clip that stutters is dropped and the shots are picked again
+        shots = [s for s in shots if s["file"] not in bad]
+        chosen, key = pick_shots(shots, pieces, rng, used)
+        fresh_bad = []
+        for fid in {s["file"] for s, _, _ in chosen}:
+            if fid not in paths:
+                paths[fid] = str(download(fid, tmp / f"{fid}.mp4"))
+            if stutters(paths[fid]):
+                fresh_bad.append(fid)
+        if not fresh_bad:
+            break
+        bad += fresh_bad
+        print(f"Skipping {len(fresh_bad)} clip(s) that stutter (odd or variable frame rate), picking again")
+    else:
+        raise RuntimeError("too many stuttering clips in a row")
     text = next_line(theme, state, rng)
     total = render(chosen, str(audio), text, str(out_path), paths)
     cats = {}
@@ -187,10 +283,12 @@ def main():
         TEST_DIR.mkdir(exist_ok=True)
         for old in TEST_DIR.glob("*"):
             old.unlink()
-        for theme in THEMES:
+        themes = [t.strip() for t in os.environ.get("TEST_THEMES", "").split(",") if t.strip()] or THEMES
+        for n, theme in enumerate(themes, 1):
+            name = theme.replace(' ', '_') + (f"_{n}" if themes.count(theme) > 1 else "")
             try:
-                text, _ = build_reel(theme, state, used, TEST_DIR / f"{theme.replace(' ', '_')}.mp4", rng)
-                (TEST_DIR / f"{theme.replace(' ', '_')}.txt").write_text(" / ".join(text))
+                text, _ = build_reel(theme, state, used, TEST_DIR / f"{name}.mp4", rng)
+                (TEST_DIR / f"{name}.txt").write_text(" / ".join(text))
             except Exception as e:
                 print(f"Test reel for {theme} failed: {e}")
         state.pop("track_uses", None)            # tests don't count towards track rotation
