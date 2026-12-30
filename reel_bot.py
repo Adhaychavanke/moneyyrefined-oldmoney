@@ -21,6 +21,8 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import requests
+
 from common import HERE, due_slot, post_reel, post_reel_instagram
 from drive import download, list_folder, subfolders
 from make_reel import beat_pieces, pick_shots, render
@@ -273,6 +275,13 @@ def main():
     now = datetime.now(timezone.utc)
     state = load_json(STATE, {})
     used = set(USED.read_text().split()) if USED.exists() else set()
+    for u in os.environ.get("USED_URLS", "").replace(",", " ").split():   # other Pages' shot orders
+        try:
+            r = requests.get(u, timeout=60)
+            if r.status_code == 200:
+                used |= set(r.text.split())
+        except Exception as e:
+            print(f"Could not read {u}: {e}")
     rng = random.Random()
 
     def save():
