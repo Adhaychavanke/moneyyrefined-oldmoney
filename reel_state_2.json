@@ -1,7 +1,7 @@
 {
  "last_line": {
   "mafia": "MAFIA",
-  "old money": "WEALTH",
+  "old money": "RICH",
   "classy": "The life we deserve"
  },
  "track_uses": {
@@ -14,12 +14,12 @@
   "1rFtg8twfExTKENxyZeOO2l4t44ipWFJY": 2,
   "1B8QKiPiBT29II_XDei-QJsN234UeqaPV": 2,
   "1TuRDtts7k2xv000lxyxHuvwYwY7LuWVG": 2,
-  "1xRIyxp2drMfGJ9jotSUIjaAgb2IVtItv": 1,
+  "1xRIyxp2drMfGJ9jotSUIjaAgb2IVtItv": 2,
   "1EjCy77x6gOGXPY3Gvl_2F0qPP_rpa1tF": 2,
   "1578ZR8NZQghZb5MYJ3VoeATZnIrBfaqd": 1
  },
- "theme_i": 22,
- "last_slot": "2026-12-30T04:52:00+05:30",
+ "theme_i": 23,
+ "last_slot": "2026-12-30T06:52:00+05:30",
  "bad_clips": [
   "1vml60TwAXRVshvMT4H1s69tN1dFgo2fz",
   "1OuA6R8n9DakIVKAPLkc0S9M4MZGIdiP7",
@@ -53,6 +53,14 @@
   "1HYII5ZeX2RPbhh6uMzABYJ6LpPjij36I",
   "1rE0bGzhFNpmiCbaPTeaxMXET3BnUqGQh",
   "1HDtL3oQEBOdPhie-waVSR64VLQvlZSYS",
-  "1OD-kRMBE6RHajo1PK4LO2qLd6HIv8BX8"
+  "1OD-kRMBE6RHajo1PK4LO2qLd6HIv8BX8",
+  "1S9IKDunPABR5M6e7uOkePC9l2mJSdkoG",
+  "1TfM2akWCV_b0HwVRXm_mrHhPGOzbuOMx",
+  "11HGjulXxSTI31-49Wd-noo1cGjTzEJaf",
+  "1kKo6iztaePBXk3GxOnF5UXYDP4wmFrqQ",
+  "10-XyJttKVHbeWzCQxATBKv3zfNzN9fwW",
+  "1GZWuXWSLvJp2j2tE3DvTdU5rS6wBGR6-",
+  "1PrHdiUCkzl3ndaOh8DVNcrasH3D802u7",
+  "1ptQ6N0oaotAy3oK1yuh1M3c-hnr5B5fE"
  ]
 }
