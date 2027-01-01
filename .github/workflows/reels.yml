@@ -35,6 +35,7 @@ jobs:
         env:
           MODE: ${{ github.event.inputs.mode || 'normal' }}
           USED_URLS: https://raw.githubusercontent.com/Adhaychavanke/classylegacy-reels/main/reel_used.txt
+          CLIP_FOLDER: nstopwealth
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
