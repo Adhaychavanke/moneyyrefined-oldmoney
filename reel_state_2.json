@@ -2,11 +2,11 @@
  "last_line": {
   "mafia": "Money is money, legal or illegal.",
   "old money": "RICH",
-  "classy": "The life we deserve"
+  "classy": "CLASS"
  },
  "track_uses": {
   "1MMcl0VFIja-nGpXJuAUTa5q5nErHTUYJ": 7,
-  "14NCBFmsQYD_NoIwmnrOaGMefeKU-erjg": 3,
+  "14NCBFmsQYD_NoIwmnrOaGMefeKU-erjg": 4,
   "1s6-ip8O7dQDd6CiOs6Y5t74bbaV--t6H": 3,
   "1T-9pNeDGCGwSHaVKlGD77Zj_UUESJG5J": 6,
   "1Hr_zamW6sGGylb3AkX9YAH5CRAGZG6j5": 3,
@@ -18,8 +18,8 @@
   "1EjCy77x6gOGXPY3Gvl_2F0qPP_rpa1tF": 3,
   "1578ZR8NZQghZb5MYJ3VoeATZnIrBfaqd": 3
  },
- "theme_i": 35,
- "last_slot": "2027-01-01T07:52:00+05:30",
+ "theme_i": 36,
+ "last_slot": "2027-01-01T09:52:00+05:30",
  "bad_clips": [
   "1vml60TwAXRVshvMT4H1s69tN1dFgo2fz",
   "1OuA6R8n9DakIVKAPLkc0S9M4MZGIdiP7",
@@ -85,6 +85,8 @@
   "1z10IcSq0CQBarNnKQ4pfgfTVxHiauGqW",
   "1ECwfNO69msZG2782iV2PwND1OGgH35QI",
   "1PLtUdwsyQoRdbIkwp4_MbCLBbMNLbj24",
-  "15XGZS9ZkUZ2rEJ887VgyUNym6_2dN96M"
+  "15XGZS9ZkUZ2rEJ887VgyUNym6_2dN96M",
+  "1WRoAM9eoVIfQBJ85USWPGjOX7S-MoXeU",
+  "1J1a3QOGHCzOpsS4pm0YKwBpUtxWsTz4A"
  ]
 }
